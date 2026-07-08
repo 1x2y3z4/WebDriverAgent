@@ -1,0 +1,72 @@
+name: Build WDA Runner Xcode 15.4
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EXPECTED_WDA_SHA: 7319eb246596f0083742e62a574629eef3c9fd26
+  SCHEME: WebDriverAgentRunner
+  DERIVED_DATA_PATH: appium_wda_ios
+  DESTINATION: generic/platform=iOS
+  WD: appium_wda_ios/Build/Products/Debug-iphoneos
+  ZIP_PKG_NAME: WebDriverAgentRunner-Runner-Xcode15.4-v11.1.5-unsigned.zip
+
+jobs:
+  build:
+    name: Build unsigned WebDriverAgentRunner-Runner.app
+    runs-on: macos-14
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout WDA v11.1.5 branch
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 15.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d /Applications/Xcode_15.4.app
+          sudo xcode-select -s /Applications/Xcode_15.4.app/Contents/Developer
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Verify source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          echo "HEAD=${actual_sha}"
+          test "${actual_sha}" = "${EXPECTED_WDA_SHA}"
+          git describe --tags --always
+
+      - name: Build unsigned runner app for real iOS devices
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh "$GITHUB_WORKSPACE/Scripts/ci/build-real.sh"
+        env:
+          DERIVED_DATA_PATH: ${{ env.DERIVED_DATA_PATH }}
+          SCHEME: ${{ env.SCHEME }}
+          DESTINATION: ${{ env.DESTINATION }}
+          WD: ${{ env.WD }}
+          ZIP_PKG_NAME: ${{ env.ZIP_PKG_NAME }}
+
+      - name: Verify artifact contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -l "$ZIP_PKG_NAME" | tee zip-contents.txt
+          unzip -l "$ZIP_PKG_NAME" | grep -F "WebDriverAgentRunner-Runner.app/Info.plist"
+
+      - name: Upload unsigned runner app
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebDriverAgentRunner-Runner-Xcode15.4-v11.1.5-unsigned
+          path: |
+            WebDriverAgentRunner-Runner-Xcode15.4-v11.1.5-unsigned.zip
+            zip-contents.txt
+          if-no-files-found: error
+          retention-days: 14
