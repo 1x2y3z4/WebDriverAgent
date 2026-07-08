@@ -7,6 +7,8 @@ permissions:
   contents: read
 
 env:
+  WDA_REPOSITORY: appium/WebDriverAgent
+  WDA_REF: v11.1.5
   EXPECTED_WDA_SHA: 7319eb246596f0083742e62a574629eef3c9fd26
   SCHEME: WebDriverAgentRunner
   DERIVED_DATA_PATH: appium_wda_ios
@@ -21,8 +23,11 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout WDA v11.1.5 branch
+      - name: Checkout Appium WDA v11.1.5
         uses: actions/checkout@v4
+        with:
+          repository: ${{ env.WDA_REPOSITORY }}
+          ref: ${{ env.WDA_REF }}
 
       - name: Select Xcode 15.4
         shell: bash
